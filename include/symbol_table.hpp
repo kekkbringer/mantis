@@ -22,7 +22,7 @@ struct Symbol {
     ast::Decl* decl;
     enum class Linkage {None, Internal, External} linkage = Linkage::None;
     enum class Storage_duration {Automatic, Static} storage_duration = Storage_duration::Automatic;
-    enum class Init {Tentative, Initial, None} init;
+    enum class Init {Tentative, Initial, None} init = Init::None;
     enum class Kind {Var, Func, Struct, Enum, Typedef} kind;
 
     [[nodiscard]] bool has_linkage () const {
