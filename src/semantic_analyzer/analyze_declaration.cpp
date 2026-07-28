@@ -5,6 +5,9 @@
 #include "semantic_analyzer.hpp"
 #include "util.hpp"
 
+/**
+ * Dispatches to the appropriate analysis routine based on the declaration's kind.
+ */
 void Semantic_analyzer::analyze_declaration(ast::Decl* decl) {
     switch (decl->kind) {
         case ast::Decl::Kind::Func: analyze_func_decl(cast<ast::Func_decl>(decl)); break;
