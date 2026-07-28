@@ -19,8 +19,11 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_compile_definitions(DEBUG_MODE)
 endif()
 
-# place final executable in build/bin
+# place final executable, static libraries and archives in build/bin and build/lib respectively
+# (set once here rather than repeated in every module's CMakeLists.txt)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 # add subdirectories for each module
 add_subdirectory(parser)

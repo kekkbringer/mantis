@@ -3,9 +3,6 @@
 # collect all .cpp files in the asm generation directory
 file(GLOB ASM_SOURCES *.cpp)
 
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-
 # compile the asm sources into its own library
 add_library(mantis_asm STATIC ${ASM_SOURCES})
 

@@ -3,9 +3,6 @@
 # collect all .cpp files in the semantic analyzer directory
 file(GLOB SEMANTIC_ANALYZER_SOURCES *.cpp)
 
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-
 # compile the semantic analyzer into its own library
 add_library(mantis_semantic STATIC ${SEMANTIC_ANALYZER_SOURCES})
 
