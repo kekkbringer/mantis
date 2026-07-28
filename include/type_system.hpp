@@ -65,9 +65,14 @@ public:
         // look for type in pool
         if (const auto it = type_map.find(t); it != type_map.end()) return it->second;
 
-        // not found, add to pool, then return
-        type_map[t] = std::make_shared<Type>(std::move(t));
-        return type_map[t];
+        // not found: build the shared value first (copying t, not moving it), so 't' is still fully valid when
+        // it's used as the map key below. Using 't' as both the move-from source and the key in a single
+        // 'type_map[t] = std::make_shared<Type>(std::move(t))' statement is undefined behavior (the order of
+        // evaluation between the key lookup and the move is unspecified), which can silently corrupt the stored
+        // key depending on how the compiler happens to sequence it.
+        auto new_type = std::make_shared<Type>(t);
+        type_map.emplace(std::move(t), new_type);
+        return new_type;
     }
 };
 

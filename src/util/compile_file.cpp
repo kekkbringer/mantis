@@ -9,6 +9,7 @@
 #include "source_manager.hpp"
 #include "diagnostics_engine.hpp"
 #include "parser.hpp"
+#include "semantic_analyzer.hpp"
 #include "symbol_table.hpp"
 #include "tac_generator.hpp"
 #include "asm_generator.hpp"
@@ -17,9 +18,10 @@
 /**
  * Drives the compilation of the file given by the File_info. The Compiler flags control the details of this process
  * like early termination or detailed output.
- * First, the GCC preprocessor is called. Second, the mantis parser generated the abstract syntax tree (AST). Then, the
- * AST is translated to a three address code (TAC). Next, the TAC is translated to assembly which is then emitted to a
- * file in the final step of compilation.
+ * First, the GCC preprocessor is called. Second, the mantis parser generates the (purely syntactic) abstract syntax
+ * tree (AST). Third, the semantic analyzer resolves scopes/symbols, mangles names, and performs the checks the AST
+ * doesn't already encode. Then, the resolved AST is translated to a three address code (TAC). Next, the TAC is
+ * translated to assembly which is then emitted to a file in the final step of compilation.
  * @param fi contains information of the file that's to be compiled
  * @param config contains flags used during the compilation process
  * @return status code, 0 only if everything was successful
@@ -47,7 +49,7 @@ int compile_file(const File_info& fi, const Config& config) {
     StringTable string_table;
 
     // call the parser
-    Parser parser(source_manager, diag_engine, &file_scope, &string_table, &ast_arena);
+    Parser parser(source_manager, diag_engine, &string_table, &ast_arena);
     auto prog = parser.parse();
     if (const int status = diag_engine.status(); status != 0) return status;
 #ifdef DEBUG_MODE
@@ -63,6 +65,18 @@ int compile_file(const File_info& fi, const Config& config) {
     }
 #endif
     if (config.stop_after_parser) return 0;
+
+    // run semantic analysis: scope/symbol resolution, name mangling, label/loop/switch validation, type checks
+    Semantic_analyzer sema(source_manager, diag_engine, &file_scope, &string_table, &ast_arena);
+    sema.analyze(prog);
+    if (const int status = diag_engine.status(); status != 0) return status;
+#ifdef DEBUG_MODE
+    if (config.verbose and config.verbose_level > 1) {
+        std::cout << "\n\nprinting resolved AST program:\n";
+        Parser::print_program(prog);
+    }
+#endif
+    if (config.stop_after_semantic) return 0;
 
     // generate TAC program
     Tac_generator tac_gen(prog, &file_scope, &tac_arena, &string_table);

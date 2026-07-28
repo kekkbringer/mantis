@@ -24,6 +24,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # add subdirectories for each module
 add_subdirectory(parser)
+add_subdirectory(semantic_analyzer)
 add_subdirectory(lexer)
 add_subdirectory(util)
 add_subdirectory(tac_generation)
@@ -37,5 +38,6 @@ target_link_libraries(mantis
     mantis_asm
     mantis_code_emission
     mantis_parser
+    mantis_semantic
     mantis_util
 )

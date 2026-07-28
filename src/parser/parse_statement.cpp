@@ -2,9 +2,6 @@
 // Created by dominik on 7/7/25.
 //
 
-#include <ranges>
-
-#include "asm_nodes.hpp"
 #include "parser.hpp"
 
 /**
@@ -126,6 +123,8 @@ ast::For_init Parser::parse_for_init() {
 *               | "if" "(" <exp> ")" <statement> [ "else" <statement> ]
 *               | <label> ":" <statement>
 *               | <block>
+* This function is purely syntactic. Loop/switch/break/continue tags and goto/label names are built as empty/raw
+* placeholders here and are resolved (tagged, mangled, validated) later by the Semantic_analyzer.
 * @return unique_ptr to a statement node
 */
 ast::Stmt* Parser::parse_statement_inner() {
@@ -155,13 +154,6 @@ ast::Stmt* Parser::parse_statement_inner() {
         // case label
         case Token_type::case_: {
             scan(); // 'case' token
-
-            // fetch tag of last switch
-            std::string tag;
-            for (const auto & it : std::ranges::reverse_view(control_stack)) {
-                if (it.kind == Control_target::Kind::Switch) { tag = it.tag; break; }
-            }
-            if (tag.empty()) diag.report_issue(Severity::Error, current, Error_kind::Case_outside_switch);
 
             int val;
             if (la_type != Token_type::Number_constant) {
@@ -193,38 +185,19 @@ ast::Stmt* Parser::parse_statement_inner() {
             } else scan();
             auto stmt = parse_statement();
 
-            if (not current_switch_cases.empty()) {
-                if (current_switch_cases.back().contains(val)) {
-                    const std::string msg = "with value " + std::to_string(val);
-                    diag.report_issue(Severity::Error, current, Error_kind::Duplicate_case, msg);
-                }
-                current_switch_cases.back().insert(val);
-            }
-            const auto tag_view = string_table->intern(".case." + std::to_string(val) + "." + tag);
-            return arena->allocate<ast::Switch_label>(val, stmt, tag_view, loc);
+            // tag is resolved later, once the enclosing switch is known
+            return arena->allocate<ast::Switch_label>(val, stmt, std::string_view(), loc);
         }
 
         // default label
         case Token_type::default_: {
             scan(); // 'default' token
 
-            // fetch tag of last switch
-            std::string tag;
-            for (const auto & it : std::ranges::reverse_view(control_stack)) {
-                if (it.kind == Control_target::Kind::Switch) { tag = it.tag; break; }
-            }
-            if (tag.empty()) diag.report_issue(Severity::Error, current, Error_kind::Default_outside_switch);
-
             expect(Token_type::Colon, Error_kind::Missing_colon, "after default keyword");
             auto stmt = parse_statement();
 
-            if (not current_switch_cases.empty()) {
-                if (current_switch_has_default.back())
-                    diag.report_issue(Severity::Error, current, Error_kind::Duplicate_default, "");
-                current_switch_has_default.back() = true;
-            }
-            const auto tag_view = string_table->intern(".default." + tag);
-            return arena->allocate<ast::Switch_label>(stmt, tag_view, loc);
+            // tag is resolved later, once the enclosing switch is known
+            return arena->allocate<ast::Switch_label>(stmt, std::string_view(), loc);
         }
 
         // switch statement
@@ -235,30 +208,10 @@ ast::Stmt* Parser::parse_statement_inner() {
             if (expr->kind == ast::Expr::Kind::Error) return arena->allocate<ast::Error_stmt>(loc);
             expect(Token_type::Close_parenthesis, Error_kind::Missing_closing_parenthesis, "after expression in switch statement");
 
-            // tag switch and push to control target stack
-            const std::string tag = "switch_" + std::to_string(mangle_counter++);
-            control_stack.emplace_back(Control_target(Control_target::Kind::Switch, tag));
-
-            // prepare new switch cases
-            current_switch_cases.emplace_back();
-            current_switch_has_default.emplace_back(false);
-
-            // parse (compound) statement
             auto stmt = parse_statement();
 
-            // transfer all cases to AST node
-            const bool has_def = current_switch_has_default.back();
-            const size_t n_case = current_switch_cases.back().size();
-
-            int* cases = arena->allocate_array<int>(n_case);
-            std::ranges::copy(current_switch_cases.back(), cases);
-            const auto tag_view = string_table->intern(tag);
-            auto switch_ptr = arena->allocate<ast::Switch>(has_def, cases, n_case, expr, stmt, tag_view, loc);
-
-            current_switch_cases.pop_back();
-            current_switch_has_default.pop_back();
-            control_stack.pop_back();
-            return switch_ptr;
+            // case list, default flag and tag are computed later by the Semantic_analyzer
+            return arena->allocate<ast::Switch>(false, nullptr, 0, expr, stmt, std::string_view(), loc);
         }
 
 
@@ -266,14 +219,7 @@ ast::Stmt* Parser::parse_statement_inner() {
         case Token_type::do_: {
             scan();
 
-            // tag while loop and push to control target stack
-            const std::string tag = "do_while_" + std::to_string(mangle_counter++);
-            control_stack.emplace_back(Control_target(Control_target::Kind::Loop, tag));
-
             auto stmt = parse_statement();
-
-            // pop it from the control target stack
-            control_stack.pop_back();
 
             expect(Token_type::while_, Error_kind::Missing_while, "after do-while loop statement");
             expect(Token_type::Open_parenthesis, Error_kind::Missing_open_parenthesis, "after while keyword in do-while loop");
@@ -284,8 +230,7 @@ ast::Stmt* Parser::parse_statement_inner() {
             expect(Token_type::Close_parenthesis, Error_kind::Missing_closing_parenthesis, "after statement in do-while loop");
             expect(Token_type::Semicolon, Error_kind::Missing_semicolon, "at end of do-while loop");
 
-            const auto tag_view = string_table->intern(tag);
-            return arena->allocate<ast::Do_while>(cond, stmt, tag_view, loc);
+            return arena->allocate<ast::Do_while>(cond, stmt, std::string_view(), loc);
         }
 
         // while loop
@@ -296,17 +241,9 @@ ast::Stmt* Parser::parse_statement_inner() {
             if (cond->kind == ast::Expr::Kind::Error) return arena->allocate<ast::Error_stmt>(loc);
             expect(Token_type::Close_parenthesis, Error_kind::Missing_closing_parenthesis, "after condition in while statement");
 
-            // tag while loop and push to control target stack
-            const std::string tag = "while_" + std::to_string(mangle_counter++);
-            control_stack.emplace_back(Control_target(Control_target::Kind::Loop, tag));
-
             auto stmt = parse_statement();
 
-            // pop it from the control target stack
-            control_stack.pop_back();
-
-            const auto tag_view = string_table->intern(tag);
-            return arena->allocate<ast::While>(cond, stmt, tag_view, loc);
+            return arena->allocate<ast::While>(cond, stmt, std::string_view(), loc);
         }
 
         // for loop
@@ -324,11 +261,6 @@ ast::Stmt* Parser::parse_statement_inner() {
                     return arena->allocate<ast::Error_stmt>(loc);
                 }
             } else scan();
-
-            // for loop header introduces a new scope, tag for loop and push to control target stack
-            enter_new_scope();
-            const std::string tag = "for_" + std::to_string(mangle_counter++);
-            control_stack.emplace_back(Control_target(Control_target::Kind::Loop, tag));
 
             // for init
             auto init = parse_for_init();
@@ -373,42 +305,28 @@ ast::Stmt* Parser::parse_statement_inner() {
             // <statement>
             auto stmt = parse_statement();
 
-            // leave scope introduces by for loop header and pop it from the control target stack
-            leave_scope();
-            control_stack.pop_back();
-
-            const auto tag_view = string_table->intern(tag);
-            return arena->allocate<ast::For>(init, cond, post, stmt, tag_view, loc);
+            return arena->allocate<ast::For>(init, cond, post, stmt, std::string_view(), loc);
         }
 
         // continue statement
         case Token_type::continue_: {
             scan();
-            // fetch tag of last loop/switch
-            std::string tag;
-            for (const auto & it : std::ranges::reverse_view(control_stack)) {
-                if (it.kind == Control_target::Kind::Loop) { tag = it.tag; break; }
-            }
-            if (tag.empty()) diag.report_issue(Severity::Error, current, Error_kind::Continue_outside_loop);
             expect(Token_type::Semicolon, Error_kind::Missing_semicolon, "after continue statement");
-            const auto tag_view = string_table->intern(tag);
-            return arena->allocate<ast::Continue>(tag_view, loc);
+            // target loop tag is resolved later by the Semantic_analyzer
+            return arena->allocate<ast::Continue>(std::string_view(), loc);
         }
 
         // break statement
         case Token_type::break_: {
             scan();
-            // fetch tag of last loop/switch
-            const std::string tag = (control_stack.empty() ? "" : control_stack.back().tag);
-            if (tag.empty()) diag.report_issue(Severity::Error, current, Error_kind::Break_outside_control_target);
             expect(Token_type::Semicolon, Error_kind::Missing_semicolon, "after break statement");
-            const auto tag_view = string_table->intern(tag);
-            return arena->allocate<ast::Break>(tag_view, loc);
+            // target loop/switch tag is resolved later by the Semantic_analyzer
+            return arena->allocate<ast::Break>(std::string_view(), loc);
         }
 
         // block statement
         case Token_type::Open_brace: {
-            ast::Block* block = parse_block(true); // true = enter new scope on block enter
+            ast::Block* block = parse_block();
             return arena->allocate<ast::Compound>(block, loc);
         }
 
@@ -440,20 +358,7 @@ ast::Stmt* Parser::parse_statement_inner() {
         // goto statement
         case Token_type::goto_: {
             scan(); // 'goto' token
-            const std::string label = look_ahead.val + "." + current_func;
-
-            // save in label table that label is used
-            auto it = label_table.find(label);
-            if (it == label_table.end()) {
-                label_table[label] = Label_info{
-                    .defined = false,
-                    .used = true,
-                    .loc = current.location
-                };
-            // already in table, just set 'used'
-            } else {
-                it->second.used = true;
-            }
+            const std::string label = look_ahead.val;
 
             expect(Token_type::Identifier, Error_kind::Missing_label, "after goto");
             expect(Token_type::Semicolon, Error_kind::Missing_semicolon, "at end of goto statement");
@@ -467,28 +372,7 @@ ast::Stmt* Parser::parse_statement_inner() {
             // might be a labeled statement
             if (lexer.peek(0).type == Token_type::Colon) {
                 scan(); // label
-                const auto label = current.val + "." + current_func;
-
-                // add label to label table and check if its duplicate
-                if (const auto it = label_table.find(label); it == label_table.end()) {
-                    label_table[label] = Label_info{
-                        .defined = true,
-                        .used = false,
-                        .loc = current.location
-                    };
-                } else {
-                    // already in table
-                    // might be from goto
-                    if (not it->second.defined) {
-                        assert(it->second.used && "in labeled statement check");
-                        it->second.defined = true;
-                    // already defined
-                    } else {
-                        std::string msg = "with name " + label;
-                        diag.report_issue(Severity::Error, current, Error_kind::Duplicate_label, msg);
-                        diag.report_issue(Severity::Note, it->second.loc, Error_kind::First_defined_here, "");
-                    }
-                }
+                const auto label = current.val;
 
                 scan(); // colon
 

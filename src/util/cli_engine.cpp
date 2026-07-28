@@ -19,6 +19,13 @@ namespace {
                 [](Config& c, std::string_view) { c.stop_after_parser = true; }
             },
 
+            // --sema
+            {
+                "--sema", '\0',
+                false, false, // takes_value, allow_attached
+                [](Config& c, std::string_view) { c.stop_after_semantic = true; }
+            },
+
             // --tac
             {
                 "--tac", '\0',

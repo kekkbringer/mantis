@@ -10,11 +10,8 @@
  * <block-item> ::= <statement> | <declaration>
  * @return unique_ptr to a declaration node
  */
-ast::Block* Parser::parse_block(const bool new_scope) {
+ast::Block* Parser::parse_block() {
     expect(Token_type::Open_brace, Error_kind::Missing_open_brace, "at start of block");
-
-    // enter new scope
-    if (new_scope) enter_new_scope();
 
     // collect block items in temporary vector until we know total number of items
     std::vector<ast::Block_item> temp;
@@ -39,9 +36,6 @@ ast::Block* Parser::parse_block(const bool new_scope) {
     }
 
     expect(Token_type::Close_brace, Error_kind::Missing_closing_brace, "at end of block");
-
-    // leave scope of block again
-    if (new_scope) leave_scope();
 
     // copy collected items into arena and construct block node
     // only pointers are copied here

@@ -1,12 +1,9 @@
 #ifndef PARSER_HPP
 #define PARSER_HPP
 
-#include <set>
-
 #include "ast.hpp"
 #include "source_manager.hpp"
 #include "lexer.hpp"
-#include "symbol_table.hpp"
 #include "string_table.hpp"
 #include "arena_allocator.hpp"
 
@@ -16,6 +13,10 @@
  * syntax tree from the source code. Whenever encountering a syntactically invalid construct, it will report an error
  * and try to resume parsing at the next safe place do to so.
  * The implementation resembles a recursive descent parser with precedence climbing to parse nested expressions.
+ * The parser is purely syntactic: it does not track scopes or symbols, does not mangle names, and does not perform
+ * any type checking. All of that is the responsibility of the Semantic_analyzer, which runs as a separate pass over
+ * the AST produced here. Identifiers keep their raw (interned but unmangled) source-level names, and loop/switch/
+ * label nodes are built with empty tag/label placeholders that the semantic analyzer fills in.
  */
 class Parser {
 private:
@@ -28,30 +29,8 @@ private:
     Source_manager& source_manager; ///< manages the source code for the lexer and diagnostics
     Diagnostics_engine& diag;       ///< responsible for error, warning and note reporting
     Lexer lexer;                    ///< lexer to provide tokens
-    size_t mangle_counter = 0;      ///< for unique variable names
-    Type_pool type_pool;            ///< allocator for different types
-    std::string current_func;       ///< name of the functions that is currently parsed
     StringTable* string_table;      ///< string table to intern all identifier
     ArenaAllocator* arena;          ///< arena allocator for AST nodes
-
-    struct Label_info {
-        bool defined;
-        bool used;
-        Source_location loc;
-    };
-    std::map<std::string, Label_info> label_table; ///< function scope table of all labels
-
-    struct Control_target {
-        enum class Kind {Loop, Switch} kind;
-        std::string tag;
-    };
-    std::vector<Control_target> control_stack; ///< keeps track of loops and switches for labeling purposes
-
-    using switch_cases = std::set<int>;
-    std::vector<switch_cases> current_switch_cases;
-    std::vector<bool> current_switch_has_default;
-
-    Scope* current_scope = nullptr; ///< symbol table of the current scope (contains older scopes as parents)
 
     /**
      * This function requests a new token from the lexer and sets the internal values 'current', 'look_ahead' and
@@ -109,29 +88,12 @@ private:
         in_error_recovery = true;
     }
 
-    /**
-     * Enters a new scope by creating a new scope, setting its parent to the current scope and then moving the
-     * current scope pointer to the newly created one.
-     */
-    void enter_new_scope() {
-        auto new_scope = std::make_unique<Scope>(current_scope, string_table);
-        current_scope->children.push_back(std::move(new_scope));
-        current_scope = current_scope->children.back().get();
-    }
-
-    /**
-     * Leaves the current scope by moving the current scope pointer to the parent of the current scope.
-     */
-    void leave_scope() {
-        current_scope = current_scope->parent;
-    }
-
     // methods to parse each syntax construct
     ast::Program* parse_program();
     ast::Expr* parse_expression(int min_prec);
     ast::Expr* parse_factor();
-    std::vector<ast::Var_decl*> parse_param_list(std::vector<std::shared_ptr<Type>>& type_list);
-    ast::Block* parse_block(bool new_scope);
+    std::vector<ast::Var_decl*> parse_param_list();
+    ast::Block* parse_block();
     ast::Stmt* parse_statement();
     ast::Stmt* parse_statement_inner();
     ast::For_init parse_for_init();
@@ -184,14 +146,12 @@ public:
      * is called 'current' will hold the first token of the input.
      * @param sm source manager that keeps the source code
      * @param de diagnostics engine to report notes, warnings and errors
-     * @param fs pointer to the global/file scope
      * @param st string table to intern all strings
      * @param aa arena allocator for AST nods
      */
-    explicit Parser(Source_manager& sm, Diagnostics_engine& de, Scope* fs, StringTable* st, ArenaAllocator* aa)
+    explicit Parser(Source_manager& sm, Diagnostics_engine& de, StringTable* st, ArenaAllocator* aa)
         : error_dist(100), error_count(0), in_error_recovery(false), la_type(Token_type::None),
-          source_manager(sm), diag(de), lexer(source_manager, de), string_table(st), arena(aa),
-          current_scope(fs) {
+          source_manager(sm), diag(de), lexer(source_manager, de), string_table(st), arena(aa) {
         scan();
     }
 
