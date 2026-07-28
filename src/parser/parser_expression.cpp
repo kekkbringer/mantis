@@ -71,7 +71,7 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
             auto rhs = parse_expression(binop_prec(current.type));
             // check for catastrophic error from parse_factor
             if (rhs->kind == ast::Expr::Kind::Error) return rhs;
-            lhs = arena->allocate<ast::Assignment>(lhs, rhs, Source_location());
+            lhs = arena->allocate<ast::Assignment>(lhs, rhs, lhs->loc);
 
         // conditional expression ? :
         } else if (op == Token_type::Question_mark) {
@@ -83,7 +83,7 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
             auto rhs = parse_expression(binop_prec(Token_type::Question_mark));
             // check for catastrophic error from parse_factor
             if (rhs->kind == ast::Expr::Kind::Error) return rhs;
-            lhs = arena->allocate<ast::Conditional>(lhs, mhs, rhs, Source_location());
+            lhs = arena->allocate<ast::Conditional>(lhs, mhs, rhs, lhs->loc);
 
         // compound and true binary
         } else {
@@ -115,10 +115,10 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
                 ast::Variable* var_copy = nullptr;
                 if (lhs->kind == ast::Expr::Kind::Variable) {
                     const auto vdecl = cast<ast::Variable const>(lhs);
-                    var_copy = arena->allocate<ast::Variable>(vdecl->name, Source_location());
+                    var_copy = arena->allocate<ast::Variable>(vdecl->name, vdecl->loc);
                 }
-                rhs = arena->allocate<ast::Binary>(ast_op, var_copy, rhs, Source_location());
-                lhs = arena->allocate<ast::Assignment>(lhs, rhs, Source_location());
+                rhs = arena->allocate<ast::Binary>(ast_op, var_copy, rhs, lhs->loc);
+                lhs = arena->allocate<ast::Assignment>(lhs, rhs, lhs->loc);
 
             // normal binary operation (non-compound, non-assignment)
             } else {
@@ -154,7 +154,7 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
                 }
 
                 // put lhs and rhs together
-                lhs = arena->allocate<ast::Binary>(ast_op, lhs, rhs, Source_location());
+                lhs = arena->allocate<ast::Binary>(ast_op, lhs, rhs, lhs->loc);
             }
         }
     }

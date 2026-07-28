@@ -20,7 +20,6 @@
  */
 class Parser {
 private:
-    int error_dist;                 ///< distance to last error occurrence in tokens
     int error_count;                ///< tracks the number of errors encountered by the parser
     bool in_error_recovery;         ///< indicates whether parser is in error recovery mode
     Token current;                  ///< current token
@@ -72,20 +71,6 @@ private:
         }
         scan();
         return true;
-    }
-
-    /**
-     * Enters error recovery mode.
-     */
-    void enter_error_recovery() {
-        in_error_recovery = true;
-    }
-
-    /**
-     * Exits error recovery mode.
-     */
-    void exit_error_recovery() {
-        in_error_recovery = true;
     }
 
     // methods to parse each syntax construct
@@ -150,7 +135,7 @@ public:
      * @param aa arena allocator for AST nods
      */
     explicit Parser(Source_manager& sm, Diagnostics_engine& de, StringTable* st, ArenaAllocator* aa)
-        : error_dist(100), error_count(0), in_error_recovery(false), la_type(Token_type::None),
+        : error_count(0), in_error_recovery(false), la_type(Token_type::None),
           source_manager(sm), diag(de), lexer(source_manager, de), string_table(st), arena(aa) {
         scan();
     }
