@@ -18,6 +18,7 @@ void print_mantis_help() {
     std::cout << "  -S, --emit-asm         only produces the assember code\n";
     std::cout << "  -c, --compile          only produces an object file\n";
     std::cout << "      --parse            stops after parsing the code\n";
+    std::cout << "      --sema             stops after semantic analysis\n";
     std::cout << "      --tac              stops after producing the TAC\n";
     std::cout << "      --codegen          stops after code generation\n";
     std::cout << "      --verbose          produces additional output\n";

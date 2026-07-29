@@ -15,6 +15,7 @@
 struct Config {
     std::vector<std::string> input_files; ///< vector containg the path of all input files
     bool stop_after_parser = false;       ///< stops after parsing, no output file will be created
+    bool stop_after_semantic = false;     ///< stops after semantic analysis, no output file will be created
     bool stop_after_tac = false;          ///< stops after generation of the TAC tree, no output file will be created
     bool stop_after_codegen = false;      ///< stops after generation of the assembly tree, no output file will be created
     bool stop_after_compilation = false;  ///< stops after the compilation itself, will emit the assembly code to a file

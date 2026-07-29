@@ -47,6 +47,8 @@ int binop_prec(const Token_type& tt) {
 * <exp> ::= <factor> | <exp> <binop> <exp> | <exp> "?" <exp> ":" <exp>
 * <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <exp>
 * <binop> ::= "-" | "+" | "*" | "/" | "%"
+* This is purely syntactic: lvalue-ness of assignment/compound-assignment targets is checked later by the
+* Semantic_analyzer, once the full expression tree exists.
 * @param min_prec minimum precedence of the next operator required for nesting
 * @return unique_ptr to an expression node
 */
@@ -64,17 +66,12 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
 
         // assign is right associative
         if (op == Token_type::Assign) {
-            // test if lhs is a valid lvalue
-            // so far only variables are valid lvalues
-            if (lhs->kind != ast::Expr::Kind::Variable) {
-                diag.report_issue(Severity::Error, current, Error_kind::Invalid_lvalue, "in assignment");
-            }
             scan();
 
             auto rhs = parse_expression(binop_prec(current.type));
             // check for catastrophic error from parse_factor
             if (rhs->kind == ast::Expr::Kind::Error) return rhs;
-            lhs = arena->allocate<ast::Assignment>(lhs, rhs, Source_location());
+            lhs = arena->allocate<ast::Assignment>(lhs, rhs, lhs->loc);
 
         // conditional expression ? :
         } else if (op == Token_type::Question_mark) {
@@ -86,17 +83,12 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
             auto rhs = parse_expression(binop_prec(Token_type::Question_mark));
             // check for catastrophic error from parse_factor
             if (rhs->kind == ast::Expr::Kind::Error) return rhs;
-            lhs = arena->allocate<ast::Conditional>(lhs, mhs, rhs, Source_location());
+            lhs = arena->allocate<ast::Conditional>(lhs, mhs, rhs, lhs->loc);
 
         // compound and true binary
         } else {
             // compound operator like '+=' or '<<='?
             if (op_token.is_compound()) {
-                // test if lhs is a valid lvalue
-                // so far only variables are valid lvalues
-                if (lhs->kind != ast::Expr::Kind::Variable) {
-                    diag.report_issue(Severity::Error, current, Error_kind::Invalid_lvalue, "in compound assignment");
-                }
                 scan();
 
                 // parse rhs of binary expression (right associative)
@@ -120,13 +112,13 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
                     default:
                         diag.report_issue(Severity::Error, current, Error_kind::Unknown, "binary compound operator");
                 }
-                ast::Variable* var_copy;
+                ast::Variable* var_copy = nullptr;
                 if (lhs->kind == ast::Expr::Kind::Variable) {
                     const auto vdecl = cast<ast::Variable const>(lhs);
-                    var_copy = arena->allocate<ast::Variable>(vdecl->name, Source_location());
+                    var_copy = arena->allocate<ast::Variable>(vdecl->name, vdecl->loc);
                 }
-                rhs = arena->allocate<ast::Binary>(ast_op, var_copy, rhs, Source_location());
-                lhs = arena->allocate<ast::Assignment>(lhs, rhs, Source_location());
+                rhs = arena->allocate<ast::Binary>(ast_op, var_copy, rhs, lhs->loc);
+                lhs = arena->allocate<ast::Assignment>(lhs, rhs, lhs->loc);
 
             // normal binary operation (non-compound, non-assignment)
             } else {
@@ -162,7 +154,7 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
                 }
 
                 // put lhs and rhs together
-                lhs = arena->allocate<ast::Binary>(ast_op, lhs, rhs, Source_location());
+                lhs = arena->allocate<ast::Binary>(ast_op, lhs, rhs, lhs->loc);
             }
         }
     }

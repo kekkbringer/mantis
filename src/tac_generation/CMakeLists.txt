@@ -3,9 +3,6 @@
 # collect all .cpp files in the tac generation directory
 file(GLOB TAC_SOURCES *.cpp)
 
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-
 # compile the tac sources into its own library
 add_library(mantis_tac STATIC ${TAC_SOURCES}
         traverse_scope.cpp)
