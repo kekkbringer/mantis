@@ -6,6 +6,7 @@
 #include "lexer.hpp"
 #include "string_table.hpp"
 #include "arena_allocator.hpp"
+#include "type_system.hpp"
 
 /**
  * The Parser class is initialized with a source manager that keeps the whole source code as a string, the manager is
@@ -30,6 +31,7 @@ private:
     Lexer lexer;                    ///< lexer to provide tokens
     StringTable* string_table;      ///< string table to intern all identifier
     ArenaAllocator* arena;          ///< arena allocator for AST nodes
+    Type_pool* type_pool;           ///< allocator for different types, shared with the Semantic_analyzer
 
     /**
      * This function requests a new token from the lexer and sets the internal values 'current', 'look_ahead' and
@@ -78,6 +80,7 @@ private:
     ast::Expr* parse_expression(int min_prec);
     ast::Expr* parse_factor();
     std::vector<ast::Var_decl*> parse_param_list();
+    ast::Var_decl* parse_parameter();
     ast::Block* parse_block();
     ast::Stmt* parse_statement();
     ast::Stmt* parse_statement_inner();
@@ -133,10 +136,11 @@ public:
      * @param de diagnostics engine to report notes, warnings and errors
      * @param st string table to intern all strings
      * @param aa arena allocator for AST nods
+     * @param tp type pool used to resolve declared types, shared with the Semantic_analyzer
      */
-    explicit Parser(Source_manager& sm, Diagnostics_engine& de, StringTable* st, ArenaAllocator* aa)
+    explicit Parser(Source_manager& sm, Diagnostics_engine& de, StringTable* st, ArenaAllocator* aa, Type_pool* tp)
         : error_count(0), in_error_recovery(false), la_type(Token_type::None),
-          source_manager(sm), diag(de), lexer(source_manager, de), string_table(st), arena(aa) {
+          source_manager(sm), diag(de), lexer(source_manager, de), string_table(st), arena(aa), type_pool(tp) {
         scan();
     }
 

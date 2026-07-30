@@ -89,15 +89,21 @@ ast::Decl* Parser::parse_declaration_inner() {
 
     Source_location loc;
 
-    // there must be at minimum one specifier, currently 'int' must always be present
-    bool is_int = false;
+    // there must be at minimum one type specifier, either 'int' or 'long' (or both, combined)
+    bool seen_int = false, seen_long = false;
     auto sc = ast::Decl::Storage_class::None;
     while (look_ahead.is_specifier()) {
         switch (la_type) {
             // data types
             case Token_type::int_: {
-                if (is_int) diag.report_issue(Severity::Error, look_ahead, Error_kind::Duplicate_typename, ", was already declared 'int'");
-                is_int = true;
+                if (seen_int) diag.report_issue(Severity::Error, look_ahead, Error_kind::Duplicate_typename, ", was already declared 'int'");
+                seen_int = true;
+                scan();
+                break;
+            }
+            case Token_type::long_: {
+                if (seen_long) diag.report_issue(Severity::Error, look_ahead, Error_kind::Duplicate_typename, ", was already declared 'long'");
+                seen_long = true;
                 scan();
                 break;
             }
@@ -128,11 +134,12 @@ ast::Decl* Parser::parse_declaration_inner() {
         }
     }
 
-    // all specifier have been read, check if data type (so far only 'int') is present
-    if (not is_int) {
+    // all specifier have been read, check if a data type ('int' and/or 'long') is present
+    if (not seen_int and not seen_long) {
         // TODO: this might better be handled as a catastrophic error
         diag.report_issue(Severity::Error, look_ahead, Error_kind::Typeless_declaration);
     }
+    const auto decl_type = seen_long ? type_pool->type_long : type_pool->type_int;
 
     // identifier must be next
     std::string name;
@@ -182,6 +189,14 @@ ast::Decl* Parser::parse_declaration_inner() {
         auto* func_decl = arena->allocate<ast::Func_decl>(name_view,sc, params, param_list.size(), nullptr, loc);
         func_decl->loc = loc;
 
+        // build the function's type from the return type and each parameter's already-resolved type
+        std::vector<std::shared_ptr<Type>> param_types;
+        param_types.reserve(param_list.size());
+        for (const auto* param: param_list) {
+            param_types.push_back(param->type == type_pool->type_long.get() ? type_pool->type_long : type_pool->type_int);
+        }
+        func_decl->type = type_pool->get_function(decl_type, param_types).get();
+
         // declaration, no body
         if (la_type == Token_type::Semicolon) {
             scan(); // ';'
@@ -204,6 +219,7 @@ ast::Decl* Parser::parse_declaration_inner() {
     } else if (la_type == Token_type::Semicolon or la_type == Token_type::Assign) {
         // prepare return
         auto* var_decl_ptr = arena->allocate<ast::Var_decl>(name_view, sc, nullptr, loc);
+        var_decl_ptr->type = decl_type.get();
 
         const bool has_init = la_type == Token_type::Assign;
         scan();

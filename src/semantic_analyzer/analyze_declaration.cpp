@@ -27,7 +27,7 @@ void Semantic_analyzer::analyze_func_decl(ast::Func_decl* func_decl) {
     const auto sc = func_decl->storage_class;
 
     // build function type (only 'int' parameters/return exist so far)
-    const std::vector<std::shared_ptr<Type>> param_types(func_decl->n_params, type_pool.type_int);
+    const std::vector<std::shared_ptr<Type>> param_types(func_decl->n_params, type_pool->type_int);
 
     // construct symbol
     Symbol sym;
@@ -35,7 +35,7 @@ void Semantic_analyzer::analyze_func_decl(ast::Func_decl* func_decl) {
     sym.decl = func_decl;
     sym.kind = Symbol::Kind::Func;
     sym.linkage = Symbol::Linkage::External;
-    sym.type = type_pool.get_function(type_pool.type_int, param_types);
+    sym.type = type_pool->get_function(type_pool->type_int, param_types);
 
     // block scope 'static' function is not valid
     if (not current_scope->is_global_scope()) {
@@ -52,7 +52,7 @@ void Semantic_analyzer::analyze_func_decl(ast::Func_decl* func_decl) {
         psym.name = param->name;
         psym.decl = param;
         psym.kind = Symbol::Kind::Var;
-        psym.type = type_pool.type_int;
+        psym.type = type_pool->type_int;
 
         // declare parameter in current scope (automatically check for duplicate declaration)
         if (not current_scope->declare(psym, mangle_counter)) {
@@ -161,7 +161,7 @@ void Semantic_analyzer::analyze_var_decl(ast::Var_decl* var_decl) {
     sym.name = name;
     sym.decl = var_decl;
     sym.kind = Symbol::Kind::Var;
-    sym.type = type_pool.type_int;
+    sym.type = type_pool->type_int;
 
     // check full/true init of variable, might be: None, Initial or Tentative
     if (has_init) sym.init = Symbol::Init::Initial;

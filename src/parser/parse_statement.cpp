@@ -156,9 +156,9 @@ ast::Stmt* Parser::parse_statement_inner() {
             scan(); // 'case' token
 
             int val;
-            if (la_type != Token_type::Number_constant) {
+            if (la_type != Token_type::Int_constant) {
                 // check if it's just a stray token
-                if (lexer.peek(0).type == Token_type::Number_constant) {
+                if (lexer.peek(0).type == Token_type::Int_constant) {
                     diag.report_issue(Severity::Error, look_ahead, Error_kind::Stray_token, "in case labeled statement");
                     scan(); scan();
                 // not just a stray token -> enter recovery mode

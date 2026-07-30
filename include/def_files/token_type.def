@@ -5,7 +5,8 @@ X(EOF_)
 
 // token classes
 X(Identifier)
-X(Number_constant)
+X(Int_constant)
+X(Long_constant)
 
 // operators and special character
 X(Semicolon)

@@ -249,12 +249,18 @@ void Lexer::read_name(Token& token) {
  */
 void Lexer::read_number(Token& token) {
     token.val.clear();
-    token.type = Token_type::Number_constant;
+    token.type = Token_type::Int_constant;
 
     // valid characters: [0-9]
     while (std::isdigit(current_char)) {
         token.val += current_char;
         if (next_char() != 0 || offset >= source.size()) break;
+    }
+
+    // 'l'/'L' suffix marks a long integer constant
+    if (current_char == 'l' || current_char == 'L') {
+        token.type = Token_type::Long_constant;
+        next_char();
     }
 }
 

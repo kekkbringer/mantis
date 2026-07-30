@@ -57,11 +57,12 @@ public:
     }
 
     /**
-     * Specifier are: 'int', 'static' and 'extern'
+     * Specifier are: 'int', 'long', 'static' and 'extern'
      * @return 'true' if the token is a specifier, 'false' otherwise
      */
     [[nodiscard]] bool is_specifier() const {
-        return type == Token_type::int_ || type == Token_type::static_ || type == Token_type::extern_;
+        return type == Token_type::int_ || type == Token_type::long_
+            || type == Token_type::static_ || type == Token_type::extern_;
     }
 
     /**

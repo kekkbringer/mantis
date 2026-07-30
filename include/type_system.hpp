@@ -7,15 +7,34 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 /**
  * Enum class of different kinds of types tracked in the type pool, namely:
- * Void, Int, Pointer, Array, Function, Struct
+ * Void, Int, Long, Pointer, Array, Function, Struct
  */
 enum class Type_kind {
-    Void, Int, Pointer, Array, Function, Struct,
+    Void, Int, Long, Pointer, Array, Function, Struct,
 };
+
+/**
+ * Returns the name of the type kind as a string, mainly used for debug printing.
+ * @param k type kind to be translated
+ * @return name of the type kind as string
+ */
+inline const char* to_string(const Type_kind k) {
+    switch (k) {
+        case Type_kind::Void:     return "void";
+        case Type_kind::Int:      return "int";
+        case Type_kind::Long:     return "long";
+        case Type_kind::Pointer:  return "pointer";
+        case Type_kind::Array:    return "array";
+        case Type_kind::Function: return "function";
+        case Type_kind::Struct:   return "struct";
+    }
+    return "<unknown>";
+}
 
 struct Type {
     Type_kind kind; ///< kind of the type (Void, Int, Pointer, Array, Function, Struct)
@@ -51,11 +70,13 @@ public:
     // build in singletons
     std::shared_ptr<Type> type_void;
     std::shared_ptr<Type> type_int;
+    std::shared_ptr<Type> type_long;
 
     std::unordered_map<Type, std::shared_ptr<Type>, Type_key_hash> type_map;
 
     Type_pool() : type_void(std::make_shared<Type>(Type(Type_kind::Void, {}))),
-                  type_int(std::make_shared<Type>(Type(Type_kind::Int, {}))) {}
+                  type_int(std::make_shared<Type>(Type(Type_kind::Int, {}))),
+                  type_long(std::make_shared<Type>(Type(Type_kind::Long, {}))) {}
 
     std::shared_ptr<Type> get_function(const std::shared_ptr<Type>& ret,
                                        const std::vector<std::shared_ptr<Type>>& params) {

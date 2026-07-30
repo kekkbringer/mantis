@@ -12,6 +12,7 @@
 #include "ast_unary_operator.hpp"
 #include "ast_binary_operator.hpp"
 #include "source_location.hpp"
+#include "type_system.hpp"
 
 /**
  * This namespace encapsulates all nodes from the abstract syntax tree (AST).
@@ -375,7 +376,8 @@ namespace ast {
      * A variable declaration node. Initializer is optional, should be a nullptr if it is absent.
      */
     struct Var_decl : Decl {
-        Expr* init; ///< optional pointer to initializer expression (nullptr if absent)
+        Expr* init;         ///< optional pointer to initializer expression (nullptr if absent)
+        Type* type = nullptr; ///< declared type of the variable (int or long), owned by the Type_pool
         Var_decl(const std::string_view n, const Storage_class sc, Expr* e, const Source_location& sl)
             : Decl(Kind::Var, n, sc, sl), init(e) {}
     };
@@ -385,9 +387,10 @@ namespace ast {
      * in this case. Function parameters are a arena allocated array of Var_decl pointers.
      */
     struct Func_decl : Decl {
-        Var_decl** params; ///< arena allocated array of parameter declaration pointer
-        size_t n_params;   ///< number of function parameters
-        Block* body;       ///< pointer to the function body
+        Var_decl** params;    ///< arena allocated array of parameter declaration pointer
+        size_t n_params;      ///< number of function parameters
+        Block* body;          ///< pointer to the function body
+        Type* type = nullptr; ///< function type (return type + parameter types), owned by the Type_pool
         Func_decl(const std::string_view n, const Storage_class sc, Var_decl** p, const size_t np, Block* b, const Source_location& sl)
             : Decl(Kind::Func, n, sc, sl), params(p), n_params(np), body(b) {}
         /**

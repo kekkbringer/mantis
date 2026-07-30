@@ -32,7 +32,7 @@ private:
     Diagnostics_engine& diag;       ///< responsible for error, warning and note reporting
     StringTable* string_table;      ///< string table to intern all identifiers
     ArenaAllocator* arena;          ///< arena allocator, shared with the AST produced by the parser
-    Type_pool type_pool;            ///< allocator for different types
+    Type_pool* type_pool;           ///< allocator for different types, shared with the Parser
 
     size_t mangle_counter = 0; ///< for unique variable names
     std::string current_func; ///< name of the function currently being analyzed
@@ -95,9 +95,10 @@ public:
      * @param fs pointer to the global/file scope
      * @param st string table to intern all strings
      * @param aa arena allocator shared with the AST
+     * @param tp type pool used to resolve types, shared with the Parser
      */
-    explicit Semantic_analyzer(Source_manager& sm, Diagnostics_engine& de, Scope* fs, StringTable* st, ArenaAllocator* aa)
-        : source_manager(sm), diag(de), string_table(st), arena(aa), current_scope(fs) {}
+    explicit Semantic_analyzer(Source_manager& sm, Diagnostics_engine& de, Scope* fs, StringTable* st, ArenaAllocator* aa, Type_pool* tp)
+        : source_manager(sm), diag(de), string_table(st), arena(aa), type_pool(tp), current_scope(fs) {}
 
     /**
      * The main entry point, analyzes a full translation unit.

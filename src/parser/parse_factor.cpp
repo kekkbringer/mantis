@@ -41,7 +41,7 @@ ast::Expr* Parser::parse_factor() {
     else if (la_type == Token_type::Decrement) { prefix = Token_type::Decrement; scan(); }
 
     // integer constant
-    if (la_type == Token_type::Number_constant) {
+    if (la_type == Token_type::Int_constant) {
         scan();
         factor = arena->allocate<ast::Constant>(std::stoi(current.val), loc);
 

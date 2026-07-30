@@ -11,6 +11,7 @@
 #include "parser.hpp"
 #include "semantic_analyzer.hpp"
 #include "symbol_table.hpp"
+#include "type_system.hpp"
 #include "tac_generator.hpp"
 #include "asm_generator.hpp"
 #include "code_emitter.hpp"
@@ -48,8 +49,12 @@ int compile_file(const File_info& fi, const Config& config) {
     ArenaAllocator tac_arena;
     StringTable string_table;
 
+    // setup type pool, shared between the parser and the semantic analyzer so that identical types resolve to the
+    // same pooled instance
+    Type_pool type_pool;
+
     // call the parser
-    Parser parser(source_manager, diag_engine, &string_table, &ast_arena);
+    Parser parser(source_manager, diag_engine, &string_table, &ast_arena, &type_pool);
     auto prog = parser.parse();
     if (const int status = diag_engine.status(); status != 0) return status;
 #ifdef DEBUG_MODE
@@ -67,7 +72,7 @@ int compile_file(const File_info& fi, const Config& config) {
     if (config.stop_after_parser) return 0;
 
     // run semantic analysis: scope/symbol resolution, name mangling, label/loop/switch validation, type checks
-    Semantic_analyzer sema(source_manager, diag_engine, &file_scope, &string_table, &ast_arena);
+    Semantic_analyzer sema(source_manager, diag_engine, &file_scope, &string_table, &ast_arena, &type_pool);
     sema.analyze(prog);
     if (const int status = diag_engine.status(); status != 0) return status;
 #ifdef DEBUG_MODE

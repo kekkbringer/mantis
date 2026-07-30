@@ -288,6 +288,7 @@ void print_declaration(const ast::Decl* decl, int& shift) {
         const auto* var_ptr = cast<ast::Var_decl const>(decl);
         std::cout << pre << "VARIABLE DECLARATION" << std::endl;
         std::cout << pre << "-name: " << var_ptr->name << "\n";
+        std::cout << pre << "-type: " << (var_ptr->type != nullptr ? to_string(var_ptr->type->kind) : "<unresolved>") << "\n";
         switch (decl->storage_class) {
             case ast::Decl::Storage_class::None: std::cout << pre << "-storage class: None\n"; break;
             case ast::Decl::Storage_class::Static: std::cout << pre << "-storage class: Static\n"; break;
@@ -302,9 +303,11 @@ void print_declaration(const ast::Decl* decl, int& shift) {
         const auto* func_ptr = cast<ast::Func_decl const>(decl);
         std::cout << pre << "FUNCTION DECLARATION" << std::endl;
         std::cout << pre << "-name: " << func_ptr->name << "\n";
+        std::cout << pre << "-return type: "
+                   << (func_ptr->type != nullptr ? to_string(func_ptr->type->return_type->kind) : "<unresolved>") << "\n";
         std::cout << pre << "-params: ";
         for (const auto& p : func_ptr->parameters()) {
-            std::cout << p->name << ", ";
+            std::cout << p->name << " (" << (p->type != nullptr ? to_string(p->type->kind) : "<unresolved>") << "), ";
         }
         std::cout << "\n";
         switch (func_ptr->storage_class) {
