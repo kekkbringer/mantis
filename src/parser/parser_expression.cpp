@@ -112,10 +112,18 @@ ast::Expr* Parser::parse_expression(const int min_prec) {
                     default:
                         diag.report_issue(Severity::Error, current, Error_kind::Unknown, "binary compound operator");
                 }
-                ast::Variable* var_copy = nullptr;
+                // 'lhs' is duplicated here to serve as the read side of the desugared 'lhs = lhs op rhs'.
+                // For a Variable this must be a fresh node (not 'lhs' itself), since the Semantic_analyzer
+                // mutates a Variable's name in place when resolving it, and 'lhs' is visited separately as the
+                // Assignment's own lhs. When 'lhs' isn't a Variable, it isn't a valid lvalue anyway (the
+                // Semantic_analyzer reports this via is_lvalue() on the Assignment's lhs); an Error_expr stands
+                // in as a harmless placeholder instead of reusing/duplicating an arbitrary subexpression.
+                ast::Expr* var_copy;
                 if (lhs->kind == ast::Expr::Kind::Variable) {
                     const auto vdecl = cast<ast::Variable const>(lhs);
                     var_copy = arena->allocate<ast::Variable>(vdecl->name, vdecl->loc);
+                } else {
+                    var_copy = arena->allocate<ast::Error_expr>(lhs->loc);
                 }
                 rhs = arena->allocate<ast::Binary>(ast_op, var_copy, rhs, lhs->loc);
                 lhs = arena->allocate<ast::Assignment>(lhs, rhs, lhs->loc);
