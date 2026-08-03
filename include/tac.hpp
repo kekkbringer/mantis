@@ -11,6 +11,7 @@
 
 #include "tac_unary_operator.hpp"
 #include "tac_binary_operator.hpp"
+#include "type_system.hpp" // for Static_init
 
 /**
  * Holds all structs that make up the three address code (TAC) program tree structure.
@@ -26,7 +27,7 @@ namespace tac {
         } kind; ///< indicates kind of value
 
         union {
-            int int_val;           ///< value of an integer constant
+            int64_t int_val;       ///< value of an integer constant, widened to 64 bits so a 'long' literal survives
             std::string_view name; ///< name of a variable
         };
 
@@ -37,7 +38,7 @@ namespace tac {
         /**
          * Factory method for a TAC integer constant.
          */
-        static constexpr Value make_int(const int val) {
+        static constexpr Value make_int(const int64_t val) {
             Value v; v.kind = Kind::Int_constant; v.int_val = val; return v;
         }
 
@@ -45,7 +46,10 @@ namespace tac {
          * Factory method for a TAC variable.
          */
         static constexpr Value make_variable(const std::string_view name) {
-            Value v; v.kind = Kind::Variable; v.name = name; return v;
+            Value v;
+            v.kind = Kind::Variable;
+            v.name = name;
+            return v;
         }
     };
 
@@ -63,10 +67,32 @@ namespace tac {
             Jump_if_not_zero,
             Label,
             Function_call,
+            Sign_extend,
+            Truncate,
         } kind; ///< indicates kind of TAC instruction
 
     protected:
         explicit Inst(const Kind k) : kind(k) {}
+    };
+
+    /**
+     * TAC sign extension.
+     */
+    struct Sign_extend : Inst {
+        Value src;         ///< source operand
+        Value dst;         ///< destination operand
+        Sign_extend(const Value &src, const Value &dst)
+            : Inst(Kind::Sign_extend), src(src), dst(dst) {}
+    };
+
+    /**
+     * TAC truncate.
+     */
+    struct Truncate : Inst {
+        Value src;         ///< source operand
+        Value dst;         ///< destination operand
+        Truncate(const Value &src, const Value &dst)
+            : Inst(Kind::Truncate), src(src), dst(dst) {}
     };
 
     /**
@@ -200,9 +226,9 @@ namespace tac {
     struct Static_variable {
         std::string_view name; ///< name of the static variable
         bool global;           ///< indicates whether the variable is global
-        int init;              ///< initial value of the variable
+        Static_init init;      ///< initial value of the variable, together with the type ('int'/'long') it is stored as
 
-        Static_variable(const std::string_view n, const bool g, const int i) : name(n), global(g), init(i) {}
+        Static_variable(const std::string_view n, const bool g, const Static_init& i) : name(n), global(g), init(i) {}
     };
 
     /**

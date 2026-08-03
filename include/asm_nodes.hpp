@@ -43,7 +43,7 @@ namespace assem {
      */
     class Immediate_value {
     public:
-        int val; ///< integer value of the immediate value
+        int64_t val; ///< integer value of the immediate value
     };
 
     /**
@@ -255,8 +255,8 @@ namespace assem {
     class Static_variable {
     public:
         std::string_view name; ///< name of the static variable
-        bool global;      ///< indicates whether the static variable has global scoping
-        int init;         ///< initial value of the static variable
+        bool global;           ///< indicates whether the static variable has global scoping
+        Static_init init;      ///< initial value of the static variable, together with its storage type ('int'/'long')
     };
 
     /**

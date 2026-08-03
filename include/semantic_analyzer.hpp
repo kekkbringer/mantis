@@ -51,9 +51,10 @@ private:
     };
     std::vector<Control_target> control_stack; ///< keeps track of loops and switches for labeling purposes
 
-    using switch_cases = std::set<int>;
+    using switch_cases = std::set<int64_t>;
     std::vector<switch_cases> current_switch_cases;
     std::vector<bool> current_switch_has_default;
+    std::vector<Type*> current_switch_types; ///< type of the controlling expression of each currently open switch
 
     Scope* current_scope = nullptr; ///< symbol table of the current scope (contains older scopes as parents)
 

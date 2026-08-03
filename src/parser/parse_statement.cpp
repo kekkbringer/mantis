@@ -155,12 +155,18 @@ ast::Stmt* Parser::parse_statement_inner() {
         case Token_type::case_: {
             scan(); // 'case' token
 
-            int val;
-            if (la_type != Token_type::Int_constant) {
+            // a case label accepts the same integer literals as an expression does, suffixed or not
+            const auto is_int_literal = [](const Token_type t) {
+                return t == Token_type::Int_constant or t == Token_type::Long_constant;
+            };
+
+            int64_t val = 0;
+            if (not is_int_literal(la_type)) {
                 // check if it's just a stray token
-                if (lexer.peek(0).type == Token_type::Int_constant) {
+                if (is_int_literal(lexer.peek(0).type)) {
                     diag.report_issue(Severity::Error, look_ahead, Error_kind::Stray_token, "in case labeled statement");
-                    scan(); scan();
+                    scan(); scan(); // skip the stray token, then consume the literal it hid
+                    val = parse_integer_constant(current).value;
                 // not just a stray token -> enter recovery mode
                 } else {
                     report_syntax_error(Severity::Error, look_ahead, Error_kind::Case_without_case);
@@ -169,7 +175,7 @@ ast::Stmt* Parser::parse_statement_inner() {
 
             } else {
                 scan();
-                val = std::stoll(current.val);
+                val = parse_integer_constant(current).value;
             }
 
             if (la_type != Token_type::Colon) {

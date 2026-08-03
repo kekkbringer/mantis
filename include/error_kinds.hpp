@@ -61,6 +61,7 @@ enum class Error_kind {
     Invalid_storage_class,
     Stray_token,
     Invalid_function_declaration,
+    Constant_too_large,
 };
 
 /**
@@ -116,6 +117,7 @@ inline const std::map<Error_kind, const std::string> error_map = {
     {Error_kind::Invalid_storage_class, "invalid storage class {}"},
     {Error_kind::Stray_token, "found stray token {}"},
     {Error_kind::Invalid_function_declaration, "invalid function declaration"},
+    {Error_kind::Constant_too_large, "integer constant is too large for any integer type {}"},
 };
 
 #endif //ERROR_KINDS_HPP

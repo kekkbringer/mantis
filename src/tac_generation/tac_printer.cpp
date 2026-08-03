@@ -138,7 +138,7 @@ void print_static_variable(const tac::Static_variable* svp, int& shift) {
 
     std::cout << pre << "STATIC VARIABLE: " << svp->name << "\n";
     std::cout << pre << "-is global: " << (svp->global ? "yes" : "no") << "\n";
-    std::cout << pre << "-init: " << svp->init << "\n";
+    std::cout << pre << "-init: " << svp->init.value() << " (" << to_string(svp->init.kind) << ")\n";
 
     shift--;
 }

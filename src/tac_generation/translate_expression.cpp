@@ -151,12 +151,14 @@ tac::Value Tac_generator::translate_expression(const ast::Expr* expr, std::vecto
         }
 
         case ast::Expr::Kind::Cast: {
-            // Not implemented yet: tac::Value only holds a 32-bit 'int' (no 64-bit variant), so there's nowhere
-            // to put the result of an actual sign-extend/truncate. The Semantic_analyzer already inserts Cast
-            // nodes wherever 'int'/'long' meet (see Semantic_analyzer::convert_to), so this is now reachable for
-            // any program that mixes the two types, not just a theoretical gap. Needs a new TAC instruction
-            // (e.g. Sign_extend/Truncate) plus a widened tac::Value before this can be filled in.
-            assert(false && "Cast translation not implemented yet (tac::Value has no 64-bit representation)");
+            // Not implemented yet. tac::Value now stores its constants in 64 bits, so the *value* of a cast
+            // survives, but a Value still carries no type: nothing distinguishes an 'int' constant/temporary from
+            // a 'long' one, which is exactly what asm generation needs to pick the operand size and to decide
+            // where a movsx/truncating mov has to go. The Semantic_analyzer already inserts Cast nodes wherever
+            // 'int'/'long' meet (see Semantic_analyzer::convert_to), so this is reachable for any program that
+            // mixes the two types. Filling it in means emitting the Sign_extend/Truncate instructions and giving
+            // tac::Value a type, so that asm generation can tell longword from quadword.
+            assert(false && "Cast translation not implemented yet (tac::Value carries no type)");
             break;
         }
     }

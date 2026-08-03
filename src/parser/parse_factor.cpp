@@ -2,7 +2,44 @@
 // Created by dominik on 7/31/25.
 //
 
+#include <limits>
+#include <stdexcept>
+
 #include "parser.hpp"
+
+/**
+ * Determines value and type of an already consumed integer literal token. The lexer hands over the digits in the
+ * token's value and records a trailing 'l'/'L' in the token type, so the C typing rules can be applied here
+ * (C17 6.4.4.1): a suffixed literal is a 'long', an unsuffixed one is an 'int' if its value fits into an 'int' and a
+ * 'long' otherwise. That is why e.g. '2147483648' is a 'long' even without a suffix, and why the type of a literal
+ * cannot be decided by the lexer alone -- it depends on the value, not just on the spelling.
+ * mantis has no 'long long' (yet), so a literal that does not even fit into 64 bits has no valid type and is reported.
+ * @param token integer literal token, must already have been consumed
+ * @return value of the literal together with the type it gets
+ */
+Parser::Integer_constant Parser::parse_integer_constant(const Token& token) {
+    int64_t value = 0;
+
+    // the lexer only ever puts digits into the token value, so the sole conversion failure left to handle is a
+    // literal that overflows 64 bits; std::stoll signals that by throwing
+    try {
+        value = std::stoll(token.val);
+    } catch (const std::out_of_range&) {
+        diag.report_issue(Severity::Error, token, Error_kind::Constant_too_large, "");
+        // keep parsing with a saturated value: the error above already fails the compilation, and a well-formed
+        // AST node lets the parser continue and report further, independent errors in the same run
+        value = std::numeric_limits<int64_t>::max();
+    }
+
+    // an 'l'/'L' suffix forces 'long', otherwise the value range decides
+    const bool fits_in_int = value >= std::numeric_limits<int32_t>::min()
+                         and value <= std::numeric_limits<int32_t>::max();
+    const auto kind = (token.type == Token_type::Long_constant or not fits_in_int)
+                    ? ast::Constant::Const_kind::Long
+                    : ast::Constant::Const_kind::Int;
+
+    return {value, kind};
+}
 
 /**
 * Function to parse an argument list with the following syntax in EBNF:
@@ -40,10 +77,11 @@ ast::Expr* Parser::parse_factor() {
     if (la_type == Token_type::Increment) { prefix = Token_type::Increment; scan(); }
     else if (la_type == Token_type::Decrement) { prefix = Token_type::Decrement; scan(); }
 
-    // integer constant
-    if (la_type == Token_type::Int_constant) {
+    // integer constant, either unsuffixed or with an 'l'/'L' suffix
+    if (la_type == Token_type::Int_constant or la_type == Token_type::Long_constant) {
         scan();
-        factor = arena->allocate<ast::Constant>(std::stoi(current.val), ast::Constant::Const_kind::Int, loc);
+        const auto [value, const_kind] = parse_integer_constant(current);
+        factor = arena->allocate<ast::Constant>(value, const_kind, loc);
 
 
     // identifier

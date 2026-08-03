@@ -75,6 +75,15 @@ private:
         return true;
     }
 
+    /**
+     * Value and type of an integer literal, as determined by the C rules for constant suffixes and value ranges.
+     */
+    struct Integer_constant {
+        int64_t value;                  ///< numeric value of the literal, widened to 64 bits
+        ast::Constant::Const_kind kind; ///< resulting type of the literal, 'int' or 'long'
+    };
+    Integer_constant parse_integer_constant(const Token& token);
+
     // methods to parse each syntax construct
     ast::Program* parse_program();
     ast::Expr* parse_expression(int min_prec);

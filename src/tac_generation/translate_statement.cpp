@@ -141,12 +141,12 @@ void Tac_generator::translate_statement(const ast::Stmt* stmt, std::vector<tac::
             // translate expr
             auto expr = translate_expression(switch_stmt->expr, insts);
             // loop over cases
-            for (const int& i: switch_stmt->case_nums()) {
+            for (const int64_t& i: switch_stmt->case_nums()) {
                 // compare expr with case
                 const auto name_view = string_table->intern(make_temporary());
                 auto cond = tac::Value::make_variable(name_view);
                 insts.emplace_back(arena->allocate<tac::Binary>(tac::Binary_operator::Equal, expr, tac::Value::make_int(i), cond));
-                const auto label = string_table->intern(".case." + std::to_string(i) + "." + std::string(switch_stmt->tag));
+                const auto label = string_table->intern(".case." + case_label_value(i) + "." + std::string(switch_stmt->tag));
                 insts.emplace_back(arena->allocate<tac::Jump_if_not_zero>(cond, label));
             }
             const auto break_label   = string_table->intern("break" + std::string(switch_stmt->tag));

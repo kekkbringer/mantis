@@ -105,8 +105,8 @@ namespace ast {
      */
     struct Constant : Expr {
         enum class Const_kind {Int, Long} const_kind; ///< whether this is an 'int' or 'long' constant literal
-        int val; ///< value of the constant
-        Constant(const int val, const Const_kind const_kind, const Source_location& sl)
+        int64_t val; ///< value of the constant, always stored widened to 64 bits regardless of 'const_kind'
+        Constant(const int64_t val, const Const_kind const_kind, const Source_location& sl)
             : Expr(Kind::Constant, sl), const_kind(const_kind), val(val) {}
     };
 
@@ -341,19 +341,19 @@ namespace ast {
      */
     struct Switch : Stmt {
         bool has_default;     ///< true if the switch contains a default case
-        int* cases;           ///< array of integers that have a case in the switch
+        int64_t* cases;       ///< array of integers that have a case in the switch
         size_t n_cases;       ///< number of cases (not including the default case)
         Expr* expr;           ///< expression that is investigated, must be an integer expression
         Stmt* body;           ///< pointer to the body of the switch statement
         std::string_view tag; ///< unique tag of the switch to resolve break statements
-        Switch(const bool hd, int* cs, const size_t n_cs, Expr* e, Stmt* s, const std::string_view t, const Source_location& sl)
+        Switch(const bool hd, int64_t* cs, const size_t n_cs, Expr* e, Stmt* s, const std::string_view t, const Source_location& sl)
             : Stmt(Kind::Switch, sl), has_default(hd), cases(cs), n_cases(n_cs), expr(e), body(s), tag(t) {}
 
         /**
          * Constructs and returns a span over all cases for e.g. range based for loops.
          * @return std::span over all cases
          */
-        [[nodiscard]] std::span<int const> case_nums() const { return std::span(cases, n_cases); }
+        [[nodiscard]] std::span<int64_t const> case_nums() const { return std::span(cases, n_cases); }
     };
 
     /**
@@ -361,12 +361,12 @@ namespace ast {
      */
     struct Switch_label : Stmt {
         bool is_default;      ///< true for a default label, false for case labels
-        int value;            ///< case value, only used if not a default label
+        int64_t value;        ///< case value, only used if not a default label
         Stmt* stmt;           ///< pointer to the labeled statement
         std::string_view tag; ///< tag to its parent switch statement
 
         /// constructor for a case label
-        Switch_label(const int v, Stmt* s, const std::string_view t, const Source_location& sl)
+        Switch_label(const int64_t v, Stmt* s, const std::string_view t, const Source_location& sl)
             : Stmt(Kind::Switch_label, sl), is_default(false), value(v), stmt(s), tag(t) {}
 
         /// constructor for a default label

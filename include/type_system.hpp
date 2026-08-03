@@ -77,7 +77,29 @@ struct Static_init {
         int32_t int_val = 0;
         int64_t long_val;
     };
+
+    /**
+     * Reads the active union member and widens it to 64 bits, so consumers that only care about the numeric value
+     * (debug printing, the zero check that decides between .data and .bss) don't have to switch on the kind.
+     * @return the initializer value, sign-extended to 64 bits if it is an 'int'
+     */
+    [[nodiscard]] int64_t value() const {
+        return kind == Kind::Long ? long_val : static_cast<int64_t>(int_val);
+    }
 };
+
+/**
+ * Returns the name of the static initializer kind as a string, mainly used for debug printing.
+ * @param k static initializer kind to be translated
+ * @return name of the static initializer kind as string
+ */
+inline const char* to_string(const Static_init::Kind k) {
+    switch (k) {
+        case Static_init::Kind::Int:  return "int";
+        case Static_init::Kind::Long: return "long";
+    }
+    return "<unknown>";
+}
 
 /**
  * Converts a compile-time integer value (already widened to 64 bits) to a Static_init of 'target_kind', applying

@@ -130,20 +130,23 @@ void Semantic_analyzer::analyze_statement(ast::Stmt* stmt) {
             const std::string tag = "switch_" + std::to_string(mangle_counter++);
             control_stack.emplace_back(Control_target(Control_target::Kind::Switch, tag));
 
-            // prepare new switch cases
+            // prepare new switch cases; the type of the controlling expression has to be remembered because every
+            // case constant in the body is converted to it before the labels are compared for duplicates
             current_switch_cases.emplace_back();
             current_switch_has_default.emplace_back(false);
+            current_switch_types.emplace_back(switch_stmt->expr->type);
 
             analyze_statement(switch_stmt->body);
 
             // transfer all cases to AST node
             const bool has_def = current_switch_has_default.back();
             const size_t n_case = current_switch_cases.back().size();
-            int* cases = arena->allocate_array<int>(n_case);
+            int64_t* cases = arena->allocate_array<int64_t>(n_case);
             std::ranges::copy(current_switch_cases.back(), cases);
 
             current_switch_cases.pop_back();
             current_switch_has_default.pop_back();
+            current_switch_types.pop_back();
             control_stack.pop_back();
 
             switch_stmt->has_default = has_def;
@@ -172,6 +175,15 @@ void Semantic_analyzer::analyze_statement(ast::Stmt* stmt) {
                 label_stmt->tag = string_table->intern(".default." + tag);
             } else {
                 if (tag.empty()) diag.report_issue(Severity::Error, label_stmt->loc, Error_kind::Case_outside_switch);
+
+                // C converts each case constant to the type of the controlling expression, and only then are the
+                // labels compared: in a switch on an 'int', 'case 8589934592l' (2^33) truncates to 'case 0' and
+                // therefore collides with an actual 'case 0'. Converting here (rather than in the parser, which
+                // doesn't know any types) also means the value stored in the AST is the one the generated code has
+                // to compare against, so TAC generation can keep using it as is.
+                if (not current_switch_types.empty() and current_switch_types.back() != nullptr)
+                    label_stmt->value = to_static_init(current_switch_types.back()->kind, label_stmt->value).value();
+
                 if (not current_switch_cases.empty()) {
                     if (current_switch_cases.back().contains(label_stmt->value)) {
                         const std::string msg = "with value " + std::to_string(label_stmt->value);
@@ -179,7 +191,7 @@ void Semantic_analyzer::analyze_statement(ast::Stmt* stmt) {
                     }
                     current_switch_cases.back().insert(label_stmt->value);
                 }
-                label_stmt->tag = string_table->intern(".case." + std::to_string(label_stmt->value) + "." + tag);
+                label_stmt->tag = string_table->intern(".case." + case_label_value(label_stmt->value) + "." + tag);
             }
 
             analyze_statement(label_stmt->stmt);
