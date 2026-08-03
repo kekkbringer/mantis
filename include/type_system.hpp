@@ -5,6 +5,7 @@
 #ifndef TYPE_SYSTEM_HPP
 #define TYPE_SYSTEM_HPP
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -64,6 +65,40 @@ struct Type_key_hash {
         return hash;
     }
 };
+
+/**
+ * Compile-time value of a static/file-scope variable's initializer. Kept separate from a general (Cast-wrapped)
+ * expression because a static initializer is baked directly into the object file at compile time rather than
+ * evaluated at runtime; used for Symbol::static_init_value and, later, for TAC constant folding.
+ */
+struct Static_init {
+    enum class Kind {Int, Long} kind = Kind::Int;
+    union {
+        int32_t int_val = 0;
+        int64_t long_val;
+    };
+};
+
+/**
+ * Converts a compile-time integer value (already widened to 64 bits) to a Static_init of 'target_kind', applying
+ * the same signed-integer conversion mantis uses for a runtime cast: sign-extension when widening to 'long', and
+ * well-defined modulo-2^32 truncation when narrowing to 'int'. Deliberately independent of the AST so it can be
+ * reused for constant folding later, not just for converting a Constant node's value here.
+ * @param target_kind either Type_kind::Int or Type_kind::Long
+ * @param val value to convert, already widened to 64 bits
+ * @return the converted Static_init
+ */
+inline Static_init to_static_init(const Type_kind target_kind, const int64_t val) {
+    Static_init s{};
+    if (target_kind == Type_kind::Long) {
+        s.kind = Static_init::Kind::Long;
+        s.long_val = val;
+    } else {
+        s.kind = Static_init::Kind::Int;
+        s.int_val = static_cast<int32_t>(val);
+    }
+    return s;
+}
 
 class Type_pool {
 public:

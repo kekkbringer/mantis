@@ -43,7 +43,7 @@ ast::Expr* Parser::parse_factor() {
     // integer constant
     if (la_type == Token_type::Int_constant) {
         scan();
-        factor = arena->allocate<ast::Constant>(std::stoi(current.val), loc);
+        factor = arena->allocate<ast::Constant>(std::stoi(current.val), ast::Constant::Const_kind::Int, loc);
 
 
     // identifier

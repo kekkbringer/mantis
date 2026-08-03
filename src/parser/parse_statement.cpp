@@ -169,7 +169,7 @@ ast::Stmt* Parser::parse_statement_inner() {
 
             } else {
                 scan();
-                val = std::stoi(current.val);
+                val = std::stoll(current.val);
             }
 
             if (la_type != Token_type::Colon) {

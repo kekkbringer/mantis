@@ -149,6 +149,16 @@ tac::Value Tac_generator::translate_expression(const ast::Expr* expr, std::vecto
             }
             return dst;
         }
+
+        case ast::Expr::Kind::Cast: {
+            // Not implemented yet: tac::Value only holds a 32-bit 'int' (no 64-bit variant), so there's nowhere
+            // to put the result of an actual sign-extend/truncate. The Semantic_analyzer already inserts Cast
+            // nodes wherever 'int'/'long' meet (see Semantic_analyzer::convert_to), so this is now reachable for
+            // any program that mixes the two types, not just a theoretical gap. Needs a new TAC instruction
+            // (e.g. Sign_extend/Truncate) plus a widened tac::Value before this can be filled in.
+            assert(false && "Cast translation not implemented yet (tac::Value has no 64-bit representation)");
+            break;
+        }
     }
     std::unreachable();
 }

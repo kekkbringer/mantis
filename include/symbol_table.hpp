@@ -19,6 +19,7 @@ struct Symbol {
     std::string_view name;
     std::string_view unique_name;
     std::shared_ptr<Type> type = nullptr;
+    Static_init static_init_value; ///< converted compile-time initializer value; only meaningful when init == Init::Initial
     ast::Decl* decl;
     enum class Linkage {None, Internal, External} linkage = Linkage::None;
     enum class Storage_duration {Automatic, Static} storage_duration = Storage_duration::Automatic;

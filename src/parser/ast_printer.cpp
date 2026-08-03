@@ -87,6 +87,13 @@ void print_expression(const ast::Expr* expr, int& shift) {
             break;
         }
 
+        case ast::Expr::Kind::Cast: {
+            const auto* cast_expr = cast<ast::Cast const>(expr);
+            std::cout << pre << "CAST to " << to_string(cast_expr->target_type->kind) << "\n";
+            print_expression(cast_expr->expression, shift);
+            break;
+        }
+
         case ast::Expr::Kind::Error: {
             std::cout << pre << "ERROR EXPR\n";
             break;

@@ -53,10 +53,12 @@ namespace ast {
             Conditional,   ///< ternary conditional, e.g. c ? y : n
             Function_call, ///< function call, e.g. kek(a, b)
             Inc_dec,       ///< increment/decrement prefix/suffix, e.g. x++
+            Cast,          ///< cast to another type, e.g. converting an 'int' to a 'long'
             Error,         ///< error expression
         } kind; ///< enum tag to indicate kind of expression
 
-        Source_location loc; ///< location of the expression in the source file
+        Source_location loc;  ///< location of the expression in the source file
+        Type* type = nullptr; ///< resolved type of the expression, owned by the Type_pool; filled in by the Semantic_analyzer
 
     protected:
         Expr(const Kind k, const Source_location& sl) : kind(k), loc(sl) {}
@@ -102,8 +104,10 @@ namespace ast {
      * Integer constant expression.
      */
     struct Constant : Expr {
+        enum class Const_kind {Int, Long} const_kind; ///< whether this is an 'int' or 'long' constant literal
         int val; ///< value of the constant
-        Constant(const int val, const Source_location& sl) : Expr(Kind::Constant, sl), val(val) {}
+        Constant(const int val, const Const_kind const_kind, const Source_location& sl)
+            : Expr(Kind::Constant, sl), const_kind(const_kind), val(val) {}
     };
 
     /**
@@ -182,6 +186,18 @@ namespace ast {
         bool is_prefix;    ///< true if prefix, false if suffix
         Inc_dec(Expr* op, const bool is_inc, const bool is_pre, const Source_location& sl)
             : Expr(Kind::Inc_dec, sl), operand(op), is_increment(is_inc), is_prefix(is_pre) {}
+    };
+
+    /**
+     * A cast that converts the value of 'expression' to 'target_type'. Currently only ever inserted by the
+     * Semantic_analyzer to make an implicit conversion (e.g. usual arithmetic conversion, assignment conversion)
+     * explicit in the AST; there is no source-level cast syntax yet.
+     */
+    struct Cast : Expr {
+        Type* target_type; ///< type 'expression' is converted to, owned by the Type_pool
+        Expr* expression;  ///< expression being converted
+        Cast(Type* target_type, Expr* expression, const Source_location& sl)
+            : Expr(Kind::Cast, sl), target_type(target_type), expression(expression) {}
     };
 
     /**

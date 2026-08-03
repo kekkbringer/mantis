@@ -31,6 +31,7 @@ void Semantic_analyzer::analyze_statement(ast::Stmt* stmt) {
         case ast::Stmt::Kind::Return: {
             const auto ret_stmt = cast<ast::Return>(stmt);
             analyze_expression(ret_stmt->expr);
+            ret_stmt->expr = convert_to(ret_stmt->expr, current_return_type);
             break;
         }
 

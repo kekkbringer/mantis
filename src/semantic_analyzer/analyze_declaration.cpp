@@ -26,16 +26,13 @@ void Semantic_analyzer::analyze_func_decl(ast::Func_decl* func_decl) {
     const auto loc = func_decl->loc;
     const auto sc = func_decl->storage_class;
 
-    // build function type (only 'int' parameters/return exist so far)
-    const std::vector<std::shared_ptr<Type>> param_types(func_decl->n_params, type_pool->type_int);
-
-    // construct symbol
+    // construct symbol, using the return/parameter types the parser already resolved
     Symbol sym;
     sym.name = name;
     sym.decl = func_decl;
     sym.kind = Symbol::Kind::Func;
     sym.linkage = Symbol::Linkage::External;
-    sym.type = type_pool->get_function(type_pool->type_int, param_types);
+    sym.type = type_pool->get_function(func_decl->type->return_type, func_decl->type->params);
 
     // block scope 'static' function is not valid
     if (not current_scope->is_global_scope()) {
@@ -52,7 +49,7 @@ void Semantic_analyzer::analyze_func_decl(ast::Func_decl* func_decl) {
         psym.name = param->name;
         psym.decl = param;
         psym.kind = Symbol::Kind::Var;
-        psym.type = type_pool->type_int;
+        psym.type = (param->type == type_pool->type_long.get()) ? type_pool->type_long : type_pool->type_int;
 
         // declare parameter in current scope (automatically check for duplicate declaration)
         if (not current_scope->declare(psym, mangle_counter)) {
@@ -130,6 +127,7 @@ void Semantic_analyzer::analyze_func_decl(ast::Func_decl* func_decl) {
         diag.report_issue(Severity::Error, loc, Error_kind::Nested_function_definitions, msg);
     }
     current_func = std::string(name);
+    current_return_type = sym.type->return_type.get();
 
     // in new function, clear function scope label table
     label_table.clear();
@@ -144,6 +142,7 @@ void Semantic_analyzer::analyze_func_decl(ast::Func_decl* func_decl) {
     check_label_table();
 
     current_func = "";
+    current_return_type = nullptr;
 }
 
 /**
@@ -161,7 +160,7 @@ void Semantic_analyzer::analyze_var_decl(ast::Var_decl* var_decl) {
     sym.name = name;
     sym.decl = var_decl;
     sym.kind = Symbol::Kind::Var;
-    sym.type = type_pool->type_int;
+    sym.type = (var_decl->type == type_pool->type_long.get()) ? type_pool->type_long : type_pool->type_int;
 
     // check full/true init of variable, might be: None, Initial or Tentative
     if (has_init) sym.init = Symbol::Init::Initial;
@@ -188,7 +187,8 @@ void Semantic_analyzer::analyze_var_decl(ast::Var_decl* var_decl) {
             sym.storage_duration = Symbol::Storage_duration::Static;
             if (not has_init) {
                 sym.init = Symbol::Init::Initial;
-                var_decl->init = arena->allocate<ast::Constant>(0, loc);
+                var_decl->init = arena->allocate<ast::Constant>(0, ast::Constant::Const_kind::Int, loc);
+                sym.static_init_value = to_static_init(sym.type->kind, 0);
             }
         // 'extern' block scope
         } else if (sc == ast::Decl::Storage_class::Extern) {
@@ -200,6 +200,19 @@ void Semantic_analyzer::analyze_var_decl(ast::Var_decl* var_decl) {
         } else {
             sym.linkage = Symbol::Linkage::None;
             sym.storage_duration = Symbol::Storage_duration::Automatic;
+        }
+    }
+
+    // static/file-scope initializers must be a constant expression; convert it directly to a Static_init now
+    // (before the symbol is inserted into scope below), rather than through the general expression type-checker,
+    // since a static initializer is baked into the object file at compile time, not evaluated at runtime
+    if (has_init and (at_file_scope or sc == ast::Decl::Storage_class::Static)) {
+        if (var_decl->init->kind != ast::Expr::Kind::Constant) {
+            const char* where = at_file_scope ? "of file scope variable" : "of 'static' block scope variable";
+            diag.report_issue(Severity::Error, loc, Error_kind::Non_const_init, where);
+        } else {
+            const auto con = cast<ast::Constant>(var_decl->init);
+            sym.static_init_value = to_static_init(sym.type->kind, con->val);
         }
     }
 
@@ -303,24 +316,13 @@ void Semantic_analyzer::analyze_var_decl(ast::Var_decl* var_decl) {
         }
     }
 
-    // if present, analyze init expression
-    // important that the variable was already added to the symbol table above, as it is in scope in its own init
-    // e.g. int a = a = 5;    or     int a = sizeof(a);
-    if (has_init) {
+    // automatic (block scope, non-'static') variable: type check and convert the initializer to the variable's
+    // own type. Static/file-scope initializers were already handled above, directly, without going through the
+    // general expression type-checker; important that the variable was already added to the symbol table above,
+    // as it is in scope in its own init, e.g. int a = a = 5;    or     int a = sizeof(a);
+    if (has_init and not at_file_scope and sc != ast::Decl::Storage_class::Static) {
         analyze_expression(var_decl->init);
-
-        // if file scope variable with initialization, check if init is a constant
-        // (TODO: this should really be a constexpr)
-        if (at_file_scope) {
-            if (var_decl->init->kind != ast::Expr::Kind::Constant)
-                diag.report_issue(Severity::Error, loc, Error_kind::Non_const_init, "of file scope variable");
-
-        // a block scope 'static' variable also needs to have a const init
-        // (TODO: this should really be a constexpr)
-        } else if (sc == ast::Decl::Storage_class::Static) {
-            if (var_decl->init->kind != ast::Expr::Kind::Constant)
-                diag.report_issue(Severity::Error, loc, Error_kind::Non_const_init, "of 'static' block scope variable");
-        }
+        var_decl->init = convert_to(var_decl->init, var_decl->type);
     }
 
     // use (potentially) mangled name in AST

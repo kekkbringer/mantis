@@ -36,6 +36,7 @@ private:
 
     size_t mangle_counter = 0; ///< for unique variable names
     std::string current_func; ///< name of the function currently being analyzed
+    Type* current_return_type = nullptr; ///< return type of the function currently being analyzed
 
     struct Label_info {
         bool defined;
@@ -81,6 +82,18 @@ private:
     void analyze_statement(ast::Stmt* stmt);
     void analyze_for_init(ast::For_init& init);
     void analyze_expression(ast::Expr* expr);
+
+    /**
+     * Computes the 'common type' of two operand types per the (currently very small) subset of the C standard's
+     * usual arithmetic conversions mantis supports: if both types are identical, that is the common type; otherwise
+     * (the only other case possible while 'int' and 'long' are the only arithmetic types) the common type is 'long'.
+     */
+    Type* get_common_type(Type* a, Type* b);
+
+    /**
+     * Returns 'e' unchanged if it already has type 't'; otherwise wraps it in a new Cast node targeting 't'.
+     */
+    ast::Expr* convert_to(ast::Expr* e, Type* t);
 
     /**
      * Checks the current function's label table for undefined (used but never defined) and unused labels. Called
